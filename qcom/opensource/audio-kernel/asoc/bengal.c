@@ -42,7 +42,13 @@
 #include "msm-audio-defs.h"
 #include "msm_common.h"
 #include "msm_bengal_dailink.h"
+#ifdef CONFIG_SND_SOC_SIPA
+#include "codecs/sipa/sipa_aux_dev_if.h"
+#endif /*CONFIG_SND_SOC_SIPA*/
 
+#ifdef CONFIG_SND_SOC_FS1815
+#include "codecs/fs1815/fsm_public.h"
+#endif /*CONFIG_SND_SOC_FS1815*/
 #define DRV_NAME "bengal-asoc-snd"
 #define __CHIPSET__ "BENGAL "
 #define MSM_DAILINK_NAME(name) (__CHIPSET__#name)
@@ -985,6 +991,10 @@ struct snd_soc_card snd_soc_card_stub_msm = {
 	.name		= "bengal-stub-snd-card",
 };
 
+#if defined(CONFIG_SND_SOC_FS1815)
+extern void fsm_add_codec_controls(struct snd_soc_component *codec);
+#endif /*CONFIG_SND_SOC_FS1815*/
+
 static int msm_audrx_stub_init(struct snd_soc_pcm_runtime *rtd)
 {
 	return 0;
@@ -1200,6 +1210,10 @@ static int msm_rx_tx_codec_init(struct snd_soc_pcm_runtime *rtd)
 	snd_soc_dapm_new_controls(dapm, msm_int_dapm_widgets,
 		ARRAY_SIZE(msm_int_dapm_widgets));
 	pr_err("%s:: dapm new controls msm_int_dapm_widgets \n", __func__);
+
+#ifdef CONFIG_SND_SOC_FS1815
+	fsm_add_codec_controls(bolero_component);
+#endif
 
 	snd_soc_dapm_ignore_suspend(dapm, "Digital Mic0");
 	snd_soc_dapm_ignore_suspend(dapm, "Digital Mic1");
@@ -1509,6 +1523,10 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 			__func__, "qcom,wsa-aux-dev-prefix");
 	}
 
+	#ifdef CONFIG_SND_SOC_SIPA
+	soc_aux_init_only_sia81xx(pdev, card);
+	#endif /*CONFIG_SND_SOC_SIPA*/
+
 	ret = devm_snd_soc_register_card(&pdev->dev, card);
 	if (ret == -EPROBE_DEFER) {
 		if (codec_reg_done)
@@ -1640,6 +1658,9 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 ret:
 	return 0;
 err:
+	#ifdef CONFIG_SND_SOC_SIPA
+	soc_aux_deinit_only_sia81xx(pdev, card);
+	#endif /*CONFIG_SND_SOC_SIPA*/
 	devm_kfree(&pdev->dev, pdata);
 	return ret;
 }
